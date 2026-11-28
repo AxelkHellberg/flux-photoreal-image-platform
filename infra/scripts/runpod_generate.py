@@ -44,6 +44,23 @@ def slugify(text: str, max_length: int = 50) -> str:
     return normalized[:max_length].strip("-") or "image"
 
 
+def positive_seconds(value: str) -> int:
+    try:
+        seconds = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if seconds <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return seconds
+
+
+def environment_seconds(name: str, default: int) -> int:
+    try:
+        return positive_seconds(os.environ.get(name, str(default)))
+    except argparse.ArgumentTypeError as exc:
+        raise SystemExit(f"{name} must be a positive integer") from exc
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Create an image job against the remote API and download the PNG.")
     parser.add_argument("--prompt", help="Prompt for the generated image.")
@@ -66,8 +83,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--output", help="Custom output path for the PNG.")
     parser.add_argument("--output-dir", help="Directory for generated images when --output is not provided.")
-    parser.add_argument("--timeout-seconds", type=int, help="How long to wait for a terminal job state before failing.")
-    parser.add_argument("--poll-interval-seconds", type=int, help="Polling interval against the API.")
+    parser.add_argument(
+        "--timeout-seconds",
+        type=positive_seconds,
+        help="Positive seconds to wait for a terminal job state before failing.",
+    )
+    parser.add_argument(
+        "--poll-interval-seconds", type=positive_seconds, help="Positive polling interval against the API."
+    )
     parser.add_argument("--open", dest="open_result", action="store_true", help="Open the downloaded image.")
     parser.add_argument("--no-open", dest="open_result", action="store_false", help="Do not open the image.")
     parser.set_defaults(open_result=None)
@@ -122,9 +145,15 @@ def resolve_settings(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str
             request_payload["input_image_strength"] = float(input_strength)
 
     output_dir = Path(args.output_dir or os.environ.get("REMOTE_OUTPUT_DIR", "./outputs")).expanduser()
-    timeout_seconds = args.timeout_seconds or int(os.environ.get("REMOTE_GENERATE_TIMEOUT_SECONDS", "3600"))
-    poll_interval_seconds = args.poll_interval_seconds or int(
-        os.environ.get("REMOTE_GENERATE_POLL_INTERVAL_SECONDS", "5"),
+    timeout_seconds = (
+        args.timeout_seconds
+        if args.timeout_seconds is not None
+        else environment_seconds("REMOTE_GENERATE_TIMEOUT_SECONDS", 3600)
+    )
+    poll_interval_seconds = (
+        args.poll_interval_seconds
+        if args.poll_interval_seconds is not None
+        else environment_seconds("REMOTE_GENERATE_POLL_INTERVAL_SECONDS", 5)
     )
     open_default = parse_bool(os.environ.get("OPEN_GENERATED_IMAGE"), sys.platform == "darwin")
     open_result = args.open_result if args.open_result is not None else open_default
@@ -140,7 +169,14 @@ def resolve_settings(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str
     return request_payload, settings
 
 
-def request_json(base_url: str, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def request_json(
+    base_url: str,
+    method: str,
+    path: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    timeout: float = 180,
+) -> dict[str, Any]:
     data = None
     headers: dict[str, str] = {}
     if payload is not None:
@@ -148,7 +184,7 @@ def request_json(base_url: str, method: str, path: str, payload: dict[str, Any] 
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(f"{base_url}{path}", data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=180) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -183,11 +219,18 @@ def poll_job(payload: dict[str, Any], settings: dict[str, Any]) -> tuple[bytes, 
     metadata["job_id"] = job_id
     print(f"job={job_id} created", flush=True)
 
-    deadline = time.time() + settings["timeout_seconds"]
+    deadline = time.monotonic() + settings["timeout_seconds"]
     last_marker: tuple[Any, ...] | None = None
 
-    while time.time() < deadline:
-        current = request_json(settings["api_base_url"], "GET", f"/v1/images/{job_id}")
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        current = request_json(
+            settings["api_base_url"], "GET", f"/v1/images/{job_id}", timeout=min(180, remaining)
+        )
+        if time.monotonic() >= deadline:
+            break
         marker = (
             current.get("status"),
             current.get("progress_percent"),
@@ -215,7 +258,10 @@ def poll_job(payload: dict[str, Any], settings: dict[str, Any]) -> tuple[bytes, 
             message = current.get("error_message") or "remote generation failed"
             raise RuntimeError(message)
 
-        time.sleep(settings["poll_interval_seconds"])
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(settings["poll_interval_seconds"], remaining))
 
     raise TimeoutError(f"Timed out waiting for job {job_id} after {settings['timeout_seconds']} seconds")
 
