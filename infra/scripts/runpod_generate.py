@@ -169,7 +169,14 @@ def resolve_settings(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str
     return request_payload, settings
 
 
-def request_json(base_url: str, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def request_json(
+    base_url: str,
+    method: str,
+    path: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    timeout: float = 180,
+) -> dict[str, Any]:
     data = None
     headers: dict[str, str] = {}
     if payload is not None:
@@ -177,7 +184,7 @@ def request_json(base_url: str, method: str, path: str, payload: dict[str, Any] 
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(f"{base_url}{path}", data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=180) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -212,11 +219,18 @@ def poll_job(payload: dict[str, Any], settings: dict[str, Any]) -> tuple[bytes, 
     metadata["job_id"] = job_id
     print(f"job={job_id} created", flush=True)
 
-    deadline = time.time() + settings["timeout_seconds"]
+    deadline = time.monotonic() + settings["timeout_seconds"]
     last_marker: tuple[Any, ...] | None = None
 
-    while time.time() < deadline:
-        current = request_json(settings["api_base_url"], "GET", f"/v1/images/{job_id}")
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        current = request_json(
+            settings["api_base_url"], "GET", f"/v1/images/{job_id}", timeout=min(180, remaining)
+        )
+        if time.monotonic() >= deadline:
+            break
         marker = (
             current.get("status"),
             current.get("progress_percent"),
@@ -244,7 +258,10 @@ def poll_job(payload: dict[str, Any], settings: dict[str, Any]) -> tuple[bytes, 
             message = current.get("error_message") or "remote generation failed"
             raise RuntimeError(message)
 
-        time.sleep(settings["poll_interval_seconds"])
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(settings["poll_interval_seconds"], remaining))
 
     raise TimeoutError(f"Timed out waiting for job {job_id} after {settings['timeout_seconds']} seconds")
 
