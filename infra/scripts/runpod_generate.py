@@ -131,7 +131,7 @@ def resolve_settings(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str
 
     settings = {
         "api_base_url": api_base_url.rstrip("/"),
-        "output": args.output,
+        "output": args.output or os.environ.get("OUTPUT"),
         "output_dir": output_dir,
         "timeout_seconds": timeout_seconds,
         "poll_interval_seconds": poll_interval_seconds,
