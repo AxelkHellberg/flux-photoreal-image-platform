@@ -228,6 +228,10 @@ Optional request controls:
 - `OUTPUT`
 - `OPEN_GENERATED_IMAGE`
 
+Set `OUTPUT` to a custom PNG path when using `make remote-generate`. A direct
+`--output` argument takes precedence; when neither is set, the script creates a
+timestamped filename under `REMOTE_OUTPUT_DIR` (default `./outputs`).
+
 ### Image-to-image support
 
 You can also provide a reference image:
