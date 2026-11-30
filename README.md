@@ -152,6 +152,16 @@ If you want the local control plane without a local worker, use:
 make local-stack-up
 ```
 
+For frontend checks without starting services, use the pinned pnpm version:
+
+```bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm test:web
+corepack pnpm typecheck:web
+```
+
+The web tests use React DOM with mocked API requests and navigation.
+
 ## RunPod worker workflow
 
 1. Create a RunPod pod with:
@@ -227,6 +237,11 @@ Optional request controls:
 - `AUTO_ENHANCE_PROMPT`
 - `OUTPUT`
 - `OPEN_GENERATED_IMAGE`
+
+The web form accepts signed whole-number seeds from `-9007199254740991` to
+`9007199254740991`, inclusive, so submitted seeds retain their exact value.
+Leave the field blank to generate a random seed. Invalid or larger values show
+an error before a job is created.
 
 ### Image-to-image support
 

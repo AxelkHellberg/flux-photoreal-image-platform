@@ -29,6 +29,12 @@ export function CreateJobForm() {
     setIsSubmitting(true);
 
     try {
+      const seedText = seed.trim();
+      const parsedSeed = seedText ? Number(seedText) : undefined;
+      if (seedText && (!/^[+-]?\d+$/.test(seedText) || !Number.isSafeInteger(parsedSeed))) {
+        throw new Error("Seed must be a whole number between -9007199254740991 and 9007199254740991.");
+      }
+
       let inputPayload: Partial<CreateImageRequest> = {};
       if (inputFile) {
         const dataUrl = await readFileAsDataUrl(inputFile);
@@ -41,7 +47,7 @@ export function CreateJobForm() {
       }
       const payload: CreateImageRequest = {
         ...form,
-        seed: seed.trim() ? Number(seed.trim()) : undefined,
+        seed: parsedSeed,
         ...inputPayload,
       };
       const job = await createImageJob(payload);
@@ -99,10 +105,9 @@ export function CreateJobForm() {
         <input
           id="seed"
           className="input mono"
-          inputMode="numeric"
           placeholder="Optional deterministic seed"
           value={seed}
-          onChange={(event) => setSeed(event.target.value.replace(/[^0-9]/g, ""))}
+          onChange={(event) => setSeed(event.target.value)}
         />
       </div>
 
