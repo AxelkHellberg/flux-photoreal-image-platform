@@ -98,7 +98,9 @@ def resolve_settings(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str
 
     request_payload: dict[str, Any] = {
         "prompt": prompt,
-        "negative_prompt": args.negative_prompt or os.environ.get("NEGATIVE_PROMPT", ""),
+        "negative_prompt": (
+            args.negative_prompt if args.negative_prompt is not None else os.environ.get("NEGATIVE_PROMPT", "")
+        ),
         "aspect_ratio": args.aspect_ratio or os.environ.get("ASPECT_RATIO", "1:1"),
         "mode": args.mode or os.environ.get("MODE", "photoreal"),
         "auto_enhance_prompt": auto_enhance_prompt,
