@@ -228,6 +228,9 @@ Optional request controls:
 - `OUTPUT`
 - `OPEN_GENERATED_IMAGE`
 
+The script's `--negative-prompt` option overrides `NEGATIVE_PROMPT`. Pass
+`--negative-prompt ''` to clear an inherited default, or omit the option to keep it.
+
 ### Image-to-image support
 
 You can also provide a reference image:
