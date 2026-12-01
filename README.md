@@ -134,6 +134,10 @@ cp .env.example .env
 make install
 ```
 
+`HEARTBEAT_INTERVAL_SECONDS` (default `10`) and `REAPER_INTERVAL_SECONDS` (default `15`) must be
+integer seconds of at least `1`. Invalid intervals are rejected when settings load, before the worker
+or reaper initializes its dependencies.
+
 4. Start the local full stack with stub generation:
 
 ```bash
