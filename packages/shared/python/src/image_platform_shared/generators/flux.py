@@ -89,7 +89,7 @@ class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
 
         if self.settings.flux_enable_model_cpu_offload and self.settings.flux_device.startswith("cuda"):
             try:
-                pipeline.enable_model_cpu_offload()
+                pipeline.enable_model_cpu_offload(device=self.settings.flux_device)
             except Exception as exc:
                 if not torch.cuda.is_available():
                     raise RuntimeError(

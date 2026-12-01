@@ -88,6 +88,10 @@ Default internal generation parameters:
 - `torch dtype=bfloat16` when supported, otherwise `float16`
 - `model CPU offload=true` by default on the real worker
 
+`FLUX_DEVICE` selects the worker device (default `cuda`). An indexed value such as
+`cuda:1` also selects that GPU when `FLUX_ENABLE_MODEL_CPU_OFFLOAD=true`; offload
+keeps unused model components on CPU while running them on the configured GPU.
+
 ## Model and licensing
 
 The real worker uses:
