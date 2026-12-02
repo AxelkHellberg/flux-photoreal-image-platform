@@ -51,13 +51,12 @@ def test_flux_adapter_loads_lazily_and_reuses_pipeline(monkeypatch, tmp_path):
         Generator=FakeGenerator,
     )
 
-    def fake_snapshot_download(*, repo_id, local_dir, token, resume_download):
+    def fake_snapshot_download(*, repo_id, local_dir, token):
         events["snapshots"].append(
             {
                 "repo_id": repo_id,
                 "local_dir": local_dir,
                 "token": token,
-                "resume_download": resume_download,
             }
         )
         return local_dir
@@ -156,7 +155,6 @@ def test_flux_adapter_loads_lazily_and_reuses_pipeline(monkeypatch, tmp_path):
             "repo_id": settings.flux_model_id,
             "local_dir": str((tmp_path / "cache").resolve()),
             "token": "hf_test",
-            "resume_download": True,
         }
     ]
     assert events["from_pretrained"] == [
@@ -203,8 +201,10 @@ def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, 
         Generator=FakeGenerator,
     )
 
-    def fake_snapshot_download(**kwargs):
-        return kwargs["local_dir"]
+    def fake_snapshot_download(*, repo_id, local_dir, token):
+        assert repo_id == "black-forest-labs/FLUX.1-Krea-dev"
+        assert token == "hf_test"
+        return local_dir
 
     class FakeTextPipeline:
         @classmethod
