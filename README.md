@@ -115,6 +115,9 @@ This repo assumes non-commercial usage for the model runtime.
 
 ## Local development
 
+Use Python 3.11 or 3.12 for the API, worker, and shared Python package.
+Python 3.10 is unsupported because the shared job enums use `enum.StrEnum`.
+
 1. Copy the environment file:
 
 ```bash
