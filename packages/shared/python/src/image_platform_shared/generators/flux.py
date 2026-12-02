@@ -75,7 +75,6 @@ class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
             repo_id=self.settings.flux_model_id,
             local_dir=str(model_root),
             token=self.settings.hf_token,
-            resume_download=True,
         )
 
         os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
