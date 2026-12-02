@@ -242,6 +242,11 @@ ASPECT_RATIO=4:5 \
 make remote-generate
 ```
 
+`FLUX_INPUT_IMAGE_STRENGTH` sets the server's default reference-image strength
+(default `0.6`, between `0` and `1` inclusive). An explicit request strength,
+including `INPUT_IMAGE_STRENGTH` passed to `make remote-generate`, overrides it.
+Invalid defaults are rejected when application settings load.
+
 ## Tear down after use
 
 When you are done generating:
