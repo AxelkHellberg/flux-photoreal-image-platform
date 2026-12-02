@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     flux_enable_model_cpu_offload: bool = True
     flux_num_inference_steps: int = 30
     flux_guidance_scale: float = 4.5
-    flux_input_image_strength: float = 0.6
+    flux_input_image_strength: float = Field(default=0.6, ge=0.0, le=1.0)
 
     worker_id: str = "worker-local"
     worker_poll_timeout_seconds: int = 5
