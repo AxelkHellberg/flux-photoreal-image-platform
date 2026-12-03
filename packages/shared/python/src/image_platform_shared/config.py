@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     flux_dtype: Literal["bfloat16", "float16", "float32"] = "bfloat16"
     flux_device: str = "cuda"
     flux_enable_model_cpu_offload: bool = True
-    flux_num_inference_steps: int = 30
-    flux_guidance_scale: float = 4.5
+    flux_num_inference_steps: int = Field(default=30, gt=0)
+    flux_guidance_scale: float = Field(default=4.5, allow_inf_nan=False)
     flux_input_image_strength: float = 0.6
 
     worker_id: str = "worker-local"
