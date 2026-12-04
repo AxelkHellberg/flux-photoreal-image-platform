@@ -11,10 +11,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     max_attempts: int = 3
-    heartbeat_interval_seconds: int = 10
-    heartbeat_timeout_seconds: int = 60
-    progress_timeout_seconds: int = 300
-    reaper_interval_seconds: int = 15
+    heartbeat_interval_seconds: int = Field(default=10, gt=0)
+    heartbeat_timeout_seconds: int = Field(default=60, gt=0)
+    progress_timeout_seconds: int = Field(default=300, gt=0)
+    reaper_interval_seconds: int = Field(default=15, gt=0)
 
     api_host: str = "0.0.0.0"
     api_port: int = 8000
