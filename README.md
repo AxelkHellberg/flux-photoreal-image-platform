@@ -76,10 +76,14 @@ It demonstrates:
 Default dimensions:
 
 - `1:1 -> 1024x1024`
-- `16:9 -> 1152x648`
-- `9:16 -> 648x1152`
+- `16:9 -> 1280x720`
+- `9:16 -> 720x1280`
 - `4:5 -> 1024x1280`
 - `3:2 -> 1152x768`
+
+Both dimensions are multiples of 16 so FLUX's latent packing preserves the
+requested size and aspect ratio. New jobs and retries use these presets;
+existing jobs retain their stored dimensions.
 
 Default internal generation parameters:
 
