@@ -17,9 +17,11 @@ from image_platform_shared.models import ImageJob
 from image_platform_shared.schemas import CreateImageRequest, ImageJobResponse
 
 ASPECT_RATIO_DIMENSIONS: dict[AspectRatioPreset, tuple[int, int]] = {
+    # FLUX packs 2x2 patches after 8x VAE compression, so both dimensions
+    # must be multiples of 16 to retain the requested size and aspect ratio.
     AspectRatioPreset.SQUARE: (1024, 1024),
-    AspectRatioPreset.LANDSCAPE: (1152, 648),
-    AspectRatioPreset.PORTRAIT: (648, 1152),
+    AspectRatioPreset.LANDSCAPE: (1280, 720),
+    AspectRatioPreset.PORTRAIT: (720, 1280),
     AspectRatioPreset.PORTRAIT_CLASSIC: (1024, 1280),
     AspectRatioPreset.PHOTO: (1152, 768),
 }
