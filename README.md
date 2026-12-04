@@ -134,9 +134,11 @@ cp .env.example .env
 make install
 ```
 
-`HEARTBEAT_INTERVAL_SECONDS` (default `10`) and `REAPER_INTERVAL_SECONDS` (default `15`) must be
-integer seconds of at least `1`. Invalid intervals are rejected when settings load, before the worker
-or reaper initializes its dependencies.
+`HEARTBEAT_INTERVAL_SECONDS` (default `10`), `REAPER_INTERVAL_SECONDS` (default `15`),
+`HEARTBEAT_TIMEOUT_SECONDS` (default `60`), and `PROGRESS_TIMEOUT_SECONDS` (default `300`) must be
+integer seconds of at least `1`. Invalid values are rejected when settings load, before the worker
+or reaper initializes its dependencies. Nonpositive timeouts would otherwise immediately requeue
+or fail a running job, even with a fresh heartbeat and progress update.
 
 4. Start the local full stack with stub generation:
 
