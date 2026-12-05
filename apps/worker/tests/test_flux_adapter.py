@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 from image_platform_shared.config import Settings
@@ -35,6 +36,10 @@ def test_flux_adapter_loads_lazily_and_reuses_pipeline(monkeypatch, tmp_path):
             return self
 
     class FakeCuda:
+        @staticmethod
+        def device(device):
+            return nullcontext()
+
         @staticmethod
         def is_available():
             return True
@@ -183,6 +188,10 @@ def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, 
             return self
 
     class FakeCuda:
+        @staticmethod
+        def device(device):
+            return nullcontext()
+
         @staticmethod
         def is_available():
             return True

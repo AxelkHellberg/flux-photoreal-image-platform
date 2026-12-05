@@ -91,6 +91,9 @@ Default internal generation parameters:
 `FLUX_DEVICE` selects the worker device (default `cuda`). An indexed value such as
 `cuda:1` also selects that GPU when `FLUX_ENABLE_MODEL_CPU_OFFLOAD=true`; offload
 keeps unused model components on CPU while running them on the configured GPU.
+With `FLUX_DTYPE=bfloat16`, capability detection checks that selected CUDA device
+before choosing bfloat16 or the float16 fallback. Explicit float16 and float32
+settings do not require capability detection.
 
 ## Model and licensing
 
