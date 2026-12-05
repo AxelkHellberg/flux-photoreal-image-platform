@@ -63,7 +63,11 @@ class S3CompatibleStorageBackend(StorageBackend):
             if exc.response.get("Error", {}).get("Code") in {"NoSuchKey", "NotFound", "404"}:
                 raise StorageObjectNotFoundError(key) from exc
             raise
-        return response["Body"].read()
+        body = response["Body"]
+        try:
+            return body.read()
+        finally:
+            body.close()
 
 
 class LocalFilesystemStorageBackend(StorageBackend):
