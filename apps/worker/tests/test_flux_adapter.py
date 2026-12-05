@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 from image_platform_shared.config import Settings
@@ -35,6 +36,10 @@ def test_flux_adapter_loads_lazily_and_reuses_pipeline(monkeypatch, tmp_path):
             return self
 
     class FakeCuda:
+        @staticmethod
+        def device(device):
+            return nullcontext()
+
         @staticmethod
         def is_available():
             return True
@@ -74,7 +79,7 @@ def test_flux_adapter_loads_lazily_and_reuses_pipeline(monkeypatch, tmp_path):
             )
             return cls(kind=cls.__name__)
 
-        def enable_model_cpu_offload(self):
+        def enable_model_cpu_offload(self, device=None):
             self.cpu_offload_enabled = True
 
         def __call__(
@@ -184,6 +189,10 @@ def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, 
 
     class FakeCuda:
         @staticmethod
+        def device(device):
+            return nullcontext()
+
+        @staticmethod
         def is_available():
             return True
 
@@ -212,7 +221,7 @@ def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, 
             events["from_pretrained"].append(cls.__name__)
             return cls()
 
-        def enable_model_cpu_offload(self):
+        def enable_model_cpu_offload(self, device=None):
             return None
 
     class FakeImg2ImgPipeline(FakeTextPipeline):

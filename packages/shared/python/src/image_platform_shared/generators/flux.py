@@ -37,12 +37,10 @@ class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
             return torch.float32
         if self.settings.flux_dtype == "float16":
             return torch.float16
-        if (
-            self.settings.flux_device.startswith("cuda")
-            and torch.cuda.is_available()
-            and torch.cuda.is_bf16_supported()
-        ):
-            return torch.bfloat16
+        if self.settings.flux_device.startswith("cuda") and torch.cuda.is_available():
+            with torch.cuda.device(self.settings.flux_device):
+                if torch.cuda.is_bf16_supported():
+                    return torch.bfloat16
         return torch.float16
 
     def _teardown_pipeline(self) -> None:
@@ -89,7 +87,7 @@ class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
 
         if self.settings.flux_enable_model_cpu_offload and self.settings.flux_device.startswith("cuda"):
             try:
-                pipeline.enable_model_cpu_offload()
+                pipeline.enable_model_cpu_offload(device=self.settings.flux_device)
             except Exception as exc:
                 if not torch.cuda.is_available():
                     raise RuntimeError(
