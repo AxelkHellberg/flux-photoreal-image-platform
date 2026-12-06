@@ -26,8 +26,11 @@ function JobDetail({ jobId }: { jobId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState<"same" | "new" | null>(null);
   const refreshJob = useRef<() => void>(() => {});
+  const retryLifetime = useRef<object | null>(null);
 
   useEffect(() => {
+    const lifetime = {};
+    retryLifetime.current = lifetime;
     let active = true;
     let pending = false;
     let terminal = false;
@@ -59,20 +62,25 @@ function JobDetail({ jobId }: { jobId: string }) {
     void refresh();
     return () => {
       active = false;
+      retryLifetime.current = null;
       window.clearTimeout(timer);
       refreshJob.current = () => {};
     };
   }, [jobId]);
 
   async function triggerRetry(seedStrategy: "same" | "new") {
+    const lifetime = retryLifetime.current;
+    if (!lifetime) return;
     setIsRetrying(seedStrategy);
     try {
       const nextJob = await retryImageJob(jobId, { seed_strategy: seedStrategy });
+      if (retryLifetime.current !== lifetime) return;
       startTransition(() => router.push(`/images/${nextJob.id}`));
     } catch (retryError) {
+      if (retryLifetime.current !== lifetime) return;
       setError(retryError instanceof Error ? retryError.message : "Unable to retry the job.");
     } finally {
-      setIsRetrying(null);
+      if (retryLifetime.current === lifetime) setIsRetrying(null);
     }
   }
 
