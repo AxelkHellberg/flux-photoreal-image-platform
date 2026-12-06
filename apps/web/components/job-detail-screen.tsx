@@ -3,7 +3,7 @@
 import { ImageJob, isTerminalStatus } from "@image-platform/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 
 import { fetchImageJob, imageResultUrl, retryImageJob } from "@/lib/api";
 
@@ -16,46 +16,71 @@ function formatDate(value: string | null) {
 }
 
 export function JobDetailScreen({ jobId }: { jobId: string }) {
+  // Route changes retire the previous job's state and pending reads together.
+  return <JobDetail key={jobId} jobId={jobId} />;
+}
+
+function JobDetail({ jobId }: { jobId: string }) {
   const router = useRouter();
   const [job, setJob] = useState<ImageJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState<"same" | "new" | null>(null);
+  const refreshJob = useRef<() => void>(() => {});
+  const retryLifetime = useRef<object | null>(null);
 
-  const refreshJob = useCallback(async () => {
-    try {
-      const response = await fetchImageJob(jobId);
-      setJob(response);
-      setError(null);
-    } catch (refreshError) {
-      setError(refreshError instanceof Error ? refreshError.message : "Unable to load job details.");
+  useEffect(() => {
+    const lifetime = {};
+    retryLifetime.current = lifetime;
+    let active = true;
+    let pending = false;
+    let terminal = false;
+    let timer: number | undefined;
+
+    async function refresh() {
+      if (!active || pending) return;
+      pending = true;
+      window.clearTimeout(timer);
+      try {
+        const response = await fetchImageJob(jobId);
+        if (!active) return;
+        terminal = isTerminalStatus(response.status);
+        setJob(response);
+        setError(null);
+      } catch (refreshError) {
+        if (!active) return;
+        setError(refreshError instanceof Error ? refreshError.message : "Unable to load job details.");
+      } finally {
+        pending = false;
+        // Wait until this read settles before allowing the next automatic poll.
+        if (active && !terminal) {
+          timer = window.setTimeout(() => void refresh(), 3000);
+        }
+      }
     }
+
+    refreshJob.current = () => void refresh();
+    void refresh();
+    return () => {
+      active = false;
+      retryLifetime.current = null;
+      window.clearTimeout(timer);
+      refreshJob.current = () => {};
+    };
   }, [jobId]);
 
-  useEffect(() => {
-    void refreshJob();
-  }, [refreshJob]);
-
-  useEffect(() => {
-    if (!job || isTerminalStatus(job.status)) {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      void refreshJob();
-    }, 3000);
-
-    return () => window.clearInterval(timer);
-  }, [job, refreshJob]);
-
   async function triggerRetry(seedStrategy: "same" | "new") {
+    const lifetime = retryLifetime.current;
+    if (!lifetime) return;
     setIsRetrying(seedStrategy);
     try {
       const nextJob = await retryImageJob(jobId, { seed_strategy: seedStrategy });
+      if (retryLifetime.current !== lifetime) return;
       startTransition(() => router.push(`/images/${nextJob.id}`));
     } catch (retryError) {
+      if (retryLifetime.current !== lifetime) return;
       setError(retryError instanceof Error ? retryError.message : "Unable to retry the job.");
     } finally {
-      setIsRetrying(null);
+      if (retryLifetime.current === lifetime) setIsRetrying(null);
     }
   }
 
@@ -97,7 +122,7 @@ export function JobDetailScreen({ jobId }: { jobId: string }) {
               </div>
 
               <div className="toolbar">
-                <button className="button button--secondary" type="button" onClick={() => void refreshJob()}>
+                <button className="button button--secondary" type="button" onClick={() => refreshJob.current()}>
                   Refresh
                 </button>
                 <button className="button button--secondary" type="button" disabled={Boolean(isRetrying)} onClick={() => void triggerRetry("same")}>

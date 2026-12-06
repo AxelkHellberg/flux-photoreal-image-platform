@@ -152,6 +152,17 @@ If you want the local control plane without a local worker, use:
 make local-stack-up
 ```
 
+For frontend checks without starting services, use the pinned pnpm version:
+
+```bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm test:web
+corepack pnpm typecheck:web
+```
+
+The web tests use React DOM with local mocked requests and timers. They do not
+contact the API or run image generation.
+
 ## RunPod worker workflow
 
 1. Create a RunPod pod with:
