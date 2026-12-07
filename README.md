@@ -63,6 +63,10 @@ It demonstrates:
 5. The worker uploads the PNG result to object storage.
 6. The API serves metadata and downloads the result back to the client.
 
+The result endpoint displays images inline by default. Append `?download=true`
+to request an attachment; the web UI's Download image link uses this option so
+downloads also work when the web app and API use different origins.
+
 ## Public product contract
 
 - single mode only: `photoreal`
