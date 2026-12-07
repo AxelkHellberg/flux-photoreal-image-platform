@@ -7,6 +7,7 @@
     "dev:web": "pnpm --filter @image-platform/web dev",
     "build:web": "pnpm --filter @image-platform/web build",
     "lint:web": "pnpm --filter @image-platform/web lint",
-    "typecheck:web": "pnpm --filter @image-platform/web typecheck"
+    "typecheck:web": "pnpm --filter @image-platform/web typecheck",
+    "test:web": "pnpm --filter @image-platform/web test"
   }
 }
