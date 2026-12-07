@@ -2,7 +2,7 @@
 
 import { ImageJob, isTerminalStatus } from "@image-platform/shared";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fetchImageJobs, imageResultUrl } from "@/lib/api";
 
@@ -19,8 +19,11 @@ export function HistoryList() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestPending = useRef(false);
 
   const loadJobs = useCallback(async (cursor?: string) => {
+    if (requestPending.current) return;
+    requestPending.current = true;
     try {
       if (cursor) {
         setIsLoadingMore(true);
@@ -32,8 +35,9 @@ export function HistoryList() {
       setNextCursor(response.next_cursor);
       setError(null);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load jobs.");
+      setError(loadError instanceof Error && loadError.message ? loadError.message : "Unable to load jobs.");
     } finally {
+      requestPending.current = false;
       setIsLoading(false);
       setIsLoadingMore(false);
     }
@@ -45,9 +49,22 @@ export function HistoryList() {
 
   return (
     <div className="history-list">
-      {error ? <div className="error">{error}</div> : null}
+      {error ? (
+        <div className="error" role="alert">
+          <p>{error}</p>
+          <button
+            className="button button--secondary"
+            type="button"
+            disabled={isLoading || isLoadingMore}
+            aria-busy={isLoading || isLoadingMore}
+            onClick={() => void loadJobs(nextCursor ?? undefined)}
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
       {isLoading ? <div className="muted">Loading history...</div> : null}
-      {!isLoading && jobs.length === 0 ? <div className="muted">No generation jobs yet.</div> : null}
+      {!isLoading && !error && jobs.length === 0 ? <div className="muted">No generation jobs yet.</div> : null}
 
       {jobs.map((job) => (
         <Link href={`/images/${job.id}`} key={job.id} className="job-card">
@@ -82,7 +99,7 @@ export function HistoryList() {
         </Link>
       ))}
 
-      {nextCursor ? (
+      {nextCursor && !error ? (
         <button
           className="button button--secondary"
           type="button"

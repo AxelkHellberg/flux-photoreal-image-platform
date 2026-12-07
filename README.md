@@ -134,6 +134,10 @@ cp .env.example .env
 make install
 ```
 
+Frontend checks use the pinned pnpm version: `pnpm test:web`, `pnpm typecheck:web`,
+and `pnpm lint:web`. History component tests run React DOM in jsdom with mocked
+API requests; they do not need the backend, storage, or an image model.
+
 4. Start the local full stack with stub generation:
 
 ```bash
