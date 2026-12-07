@@ -107,7 +107,7 @@ export function JobDetailScreen({ jobId }: { jobId: string }) {
                   {isRetrying === "new" ? "Retrying..." : "Retry new seed"}
                 </button>
                 {job.status === "succeeded" ? (
-                  <a className="button" href={imageResultUrl(job.id)} download>
+                  <a className="button" href={imageResultUrl(job.id, true)} download>
                     Download image
                   </a>
                 ) : null}

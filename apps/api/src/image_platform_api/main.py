@@ -164,6 +164,7 @@ def image_detail(
 @app.get("/v1/images/{job_id}/result")
 def image_result(
     job_id: str,
+    download: bool = Query(default=False),
     session: Session = Depends(get_db),
     storage: StorageBackend = Depends(get_storage),
 ) -> Response:
@@ -175,10 +176,11 @@ def image_result(
     if not job.storage_key or not job.mime_type:
         raise HTTPException(status_code=404, detail="Result file not found")
     payload = storage.get_bytes(job.storage_key)
+    disposition = "attachment" if download else "inline"
     return Response(
         content=payload,
         media_type=job.mime_type,
-        headers={"Content-Disposition": f'inline; filename="{job.id}.png"'},
+        headers={"Content-Disposition": f'{disposition}; filename="{job.id}.png"'},
     )
 
 

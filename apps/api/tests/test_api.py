@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 from io import BytesIO
 
+import pytest
 from image_platform_shared.enums import JobStatus
 from image_platform_shared.jobs import mark_success
 from image_platform_shared.models import ImageJob
@@ -31,7 +32,10 @@ def test_create_image_queues_job(client):
     assert queue.items == [body["id"]]
 
 
-def test_result_download_returns_binary(client, session_factory, storage_backend):
+@pytest.mark.parametrize(
+    "query,disposition", [("", "inline"), ("?download=false", "inline"), ("?download=true", "attachment")],
+)
+def test_result_download_returns_binary(client, session_factory, storage_backend, query, disposition):
     test_client, _ = client
     create_response = test_client.post(
         "/v1/images",
@@ -66,10 +70,29 @@ def test_result_download_returns_binary(client, session_factory, storage_backend
     session.commit()
     session.close()
 
-    result = test_client.get(f"/v1/images/{job_id}/result")
+    result = test_client.get(f"/v1/images/{job_id}/result{query}")
     assert result.status_code == 200
     assert result.headers["content-type"] == "image/png"
     assert result.content == b"png-bytes"
+    assert result.headers["content-disposition"] == f'{disposition}; filename="{job_id}.png"'
+
+
+def test_download_query_rejects_invalid_boolean(client):
+    test_client, _ = client
+    response = test_client.get("/v1/images/missing/result?download=invalid")
+    assert response.status_code == 422
+
+
+def test_download_preserves_missing_and_pending_job_errors(client):
+    test_client, _ = client
+    assert test_client.get("/v1/images/missing/result?download=true").status_code == 404
+    created = test_client.post(
+        "/v1/images", json={"prompt": "A lake at dawn", "aspect_ratio": "1:1", "mode": "photoreal"},
+    )
+    assert created.status_code == 202
+    response = test_client.get(f"/v1/images/{created.json()['id']}/result?download=true")
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Job result is not available yet"}
 
 
 def test_create_image_persists_input_image_metadata(client, session_factory, storage_backend):

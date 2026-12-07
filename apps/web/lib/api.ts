@@ -31,6 +31,6 @@ export async function retryImageJob(jobId: string, payload: RetryImageRequest): 
   });
 }
 
-export function imageResultUrl(jobId: string): string {
-  return `${API_BASE_URL}/v1/images/${jobId}/result`;
+export function imageResultUrl(jobId: string, download = false): string {
+  return `${API_BASE_URL}/v1/images/${jobId}/result${download ? "?download=true" : ""}`;
 }
