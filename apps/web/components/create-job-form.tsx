@@ -31,12 +31,18 @@ export function CreateJobForm() {
     try {
       let inputPayload: Partial<CreateImageRequest> = {};
       if (inputFile) {
+        const strengthText = inputStrength.trim();
+        const strength = Number(strengthText);
+        if (!strengthText || !Number.isFinite(strength) || strength < 0 || strength > 1) {
+          throw new Error("Reference strength must be a number between 0 and 1.");
+        }
+
         const dataUrl = await readFileAsDataUrl(inputFile);
         const [, base64 = ""] = dataUrl.split(",", 2);
         inputPayload = {
           input_image_base64: base64,
           input_image_mime_type: inputFile.type || "image/png",
-          input_image_strength: Number(inputStrength),
+          input_image_strength: strength,
         };
       }
       const payload: CreateImageRequest = {

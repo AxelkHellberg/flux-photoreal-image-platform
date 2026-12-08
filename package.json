@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.28.2",
   "scripts": {
+    "test:web": "pnpm --filter @image-platform/web test",
     "dev:web": "pnpm --filter @image-platform/web dev",
     "build:web": "pnpm --filter @image-platform/web build",
     "lint:web": "pnpm --filter @image-platform/web lint",
