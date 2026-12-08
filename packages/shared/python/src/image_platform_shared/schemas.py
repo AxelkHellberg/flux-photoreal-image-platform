@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from image_platform_shared.enums import AspectRatioPreset, GenerationMode, JobStatus, SeedStrategy
 
@@ -16,6 +16,13 @@ class CreateImageRequest(BaseModel):
     input_image_base64: str | None = None
     input_image_mime_type: str | None = None
     input_image_strength: float | None = Field(default=None, ge=0.0, le=1.0)
+
+    @field_validator("prompt")
+    @classmethod
+    def require_nonblank_prompt(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("prompt must contain non-whitespace text")
+        return value
 
 
 class RetryImageRequest(BaseModel):

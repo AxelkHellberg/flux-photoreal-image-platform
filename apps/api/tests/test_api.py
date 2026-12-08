@@ -3,11 +3,63 @@ from __future__ import annotations
 import base64
 from io import BytesIO
 
+import pytest
 from image_platform_shared.enums import JobStatus
 from image_platform_shared.jobs import mark_success
 from image_platform_shared.models import ImageJob
 from PIL import Image
 from sqlalchemy.orm import Session
+
+
+@pytest.mark.parametrize("prompt", ["", " ", "\t\r\n", "\u00a0", "\u2003"])
+def test_blank_prompt_does_not_create_or_queue_a_job(client, session_factory, prompt):
+    test_client, queue = client
+
+    response = test_client.post(
+        "/v1/images",
+        json={"prompt": prompt, "aspect_ratio": "1:1", "mode": "photoreal"},
+    )
+
+    assert response.status_code == 422
+    assert queue.items == []
+    with session_factory() as session:
+        assert session.query(ImageJob).count() == 0
+
+
+@pytest.mark.parametrize("prompt", ["  A portrait  ", "A studio\nportrait\twith soft light", "\u00a0Caf\u00e9\u00a0"])
+def test_nonblank_prompt_preserves_literal_text(client, prompt):
+    test_client, queue = client
+
+    response = test_client.post(
+        "/v1/images",
+        json={"prompt": prompt, "negative_prompt": "", "aspect_ratio": "1:1", "mode": "photoreal"},
+    )
+
+    assert response.status_code == 202
+    body = response.json()
+    assert body["prompt_original"] == prompt
+    assert body["prompt_final"] == prompt
+    assert body["negative_prompt"] == ""
+    assert queue.items == [body["id"]]
+
+
+def test_retry_legacy_blank_prompt_returns_client_error(client, session_factory):
+    test_client, queue = client
+    created = test_client.post(
+        "/v1/images",
+        json={"prompt": "Original prompt", "aspect_ratio": "1:1", "mode": "photoreal"},
+    ).json()
+    with session_factory() as session:
+        job = session.get(ImageJob, created["id"])
+        job.prompt_original = " \t\n"
+        session.commit()
+
+    response = test_client.post(f"/v1/images/{created['id']}/retry", json={"seed_strategy": "same"})
+
+    assert response.status_code == 422
+    assert queue.items == [created["id"]]
+    with session_factory() as session:
+        assert session.query(ImageJob).count() == 1
 
 
 def test_create_image_queues_job(client):

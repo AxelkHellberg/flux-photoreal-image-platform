@@ -19,6 +19,7 @@ from image_platform_shared.schemas import (
 )
 from image_platform_shared.storage import StorageBackend, create_storage_backend
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -193,7 +194,10 @@ def retry_image(
     job = get_job(session, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    retried_job = retry_job(session, job, payload.seed_strategy, settings)
+    try:
+        retried_job = retry_job(session, job, payload.seed_strategy, settings)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail="Source job has invalid input and cannot be retried") from exc
     queue.enqueue(retried_job.id)
     logger.info(
         "job.retried",
