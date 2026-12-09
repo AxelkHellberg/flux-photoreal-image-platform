@@ -231,6 +231,11 @@ Optional request controls:
 Set `OUTPUT` to a custom PNG path when using `make remote-generate`. A direct
 `--output` argument takes precedence; when neither is set, the script creates a
 timestamped filename under `REMOTE_OUTPUT_DIR` (default `./outputs`).
+The PNG and its JSON metadata must use paths distinct from `INPUT_IMAGE` or
+`--input-image`; the script rejects paths that would overwrite the reference
+image, including existing symlink and hard-link aliases. Explicit output
+collisions are rejected before creating a remote job. Generated filenames are
+checked after the job finishes, before either file is written.
 
 ### Image-to-image support
 
