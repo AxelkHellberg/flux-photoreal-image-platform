@@ -109,11 +109,13 @@ def resolve_settings(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str
         request_payload["seed"] = int(seed_raw)
 
     input_image_path = args.input_image or os.environ.get("INPUT_IMAGE")
+    source_path = None
     input_strength = args.input_strength if args.input_strength is not None else os.environ.get("INPUT_IMAGE_STRENGTH")
     if input_image_path:
         path = Path(input_image_path).expanduser()
         if not path.is_absolute():
             path = Path.cwd() / path
+        source_path = path
         payload = path.read_bytes()
         mime_type = mimetypes.guess_type(path.name)[0] or "image/png"
         request_payload["input_image_base64"] = base64.b64encode(payload).decode("utf-8")
@@ -131,8 +133,9 @@ def resolve_settings(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str
 
     settings = {
         "api_base_url": api_base_url.rstrip("/"),
-        "output": args.output,
+        "output": args.output or os.environ.get("OUTPUT"),
         "output_dir": output_dir,
+        "input_image_path": source_path,
         "timeout_seconds": timeout_seconds,
         "poll_interval_seconds": poll_interval_seconds,
         "open_result": open_result,
@@ -174,6 +177,19 @@ def resolve_output_path(payload: dict[str, Any], settings: dict[str, Any], metad
     job_id = metadata.get("job", {}).get("id") or metadata.get("job_id", "job")
     filename = f"{timestamp}-{job_id[:8]}-{slugify(payload['prompt'])}.png"
     return Path.cwd() / settings["output_dir"] / filename
+
+
+def validate_output_paths(output_path: Path, input_image_path: Path | None) -> None:
+    if input_image_path is None:
+        return
+    for destination in (output_path, output_path.with_suffix(".json")):
+        if destination.resolve() == input_image_path.resolve() or (
+            destination.exists() and destination.samefile(input_image_path)
+        ):
+            raise ValueError(
+                f"Output {destination} would overwrite the reference image. "
+                "Choose a different --output, OUTPUT, or output directory."
+            )
 
 
 def poll_job(payload: dict[str, Any], settings: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
@@ -226,8 +242,12 @@ def main() -> int:
     args = parser.parse_args()
     payload, settings = resolve_settings(args)
 
+    if settings["output"]:
+        validate_output_paths(resolve_output_path(payload, settings, {}), settings["input_image_path"])
+
     image_bytes, metadata = poll_job(payload, settings)
     output_path = resolve_output_path(payload, settings, metadata)
+    validate_output_paths(output_path, settings["input_image_path"])
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(image_bytes)
 
