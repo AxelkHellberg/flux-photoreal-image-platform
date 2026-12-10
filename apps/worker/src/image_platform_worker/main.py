@@ -20,6 +20,7 @@ from image_platform_shared.logging import configure_logging, get_logger
 from image_platform_shared.prompt_enhancers import create_prompt_enhancer
 from image_platform_shared.queue import ImageJobQueue
 from image_platform_shared.storage import create_storage_backend
+from sqlalchemy.exc import SQLAlchemyError
 
 logger = get_logger(__name__)
 
@@ -42,8 +43,12 @@ class HeartbeatThread(threading.Thread):
 
     def run(self) -> None:
         while not self._stop_event.wait(self.interval_seconds):
-            with session_scope() as session:
-                updated = update_heartbeat(session, self.job_id, self.lease_token)
+            try:
+                with session_scope() as session:
+                    updated = update_heartbeat(session, self.job_id, self.lease_token)
+            except SQLAlchemyError as exc:
+                logger.warning("worker.heartbeat_failed", job_id=self.job_id, error=str(exc))
+                continue
             if not updated:
                 self.lost_lease = True
                 return
