@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import time
 
 from image_platform_shared.config import get_settings
 from image_platform_shared.database import session_scope
@@ -20,6 +21,9 @@ from image_platform_shared.logging import configure_logging, get_logger
 from image_platform_shared.prompt_enhancers import create_prompt_enhancer
 from image_platform_shared.queue import ImageJobQueue
 from image_platform_shared.storage import create_storage_backend
+from redis.exceptions import AuthenticationError, AuthorizationError
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 logger = get_logger(__name__)
 
@@ -163,7 +167,14 @@ def main() -> None:
 
     try:
         while True:
-            job_id = queue.blocking_pop(settings.worker_poll_timeout_seconds)
+            try:
+                job_id = queue.blocking_pop(settings.worker_poll_timeout_seconds)
+            except (AuthenticationError, AuthorizationError):
+                raise
+            except (RedisConnectionError, RedisTimeoutError) as exc:
+                logger.warning("worker.queue_unavailable", error=str(exc))
+                time.sleep(1)
+                continue
             if job_id is None:
                 continue
             with session_scope() as session:
