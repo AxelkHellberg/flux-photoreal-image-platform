@@ -55,7 +55,7 @@ services:
       S3_PUBLIC_BASE_URL: http://localhost:9002/image-platform-images
       STORAGE_BACKEND: s3
       IMAGE_GENERATOR_BACKEND: stub
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:13000}
       PUBLIC_API_BASE_URL: http://localhost:18000
     depends_on:
       - postgres

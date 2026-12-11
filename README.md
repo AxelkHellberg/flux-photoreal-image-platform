@@ -146,6 +146,10 @@ That default stack exposes:
 - Web: `http://localhost:13000`
 - MinIO console: `http://localhost:9003`
 
+Both Compose configurations allow the published web origin, `http://localhost:13000`, by default.
+Set `CORS_ORIGINS` to a comma-separated list if you use another browser origin, such as
+`http://localhost:3000` for a separately started web development server.
+
 If you want the local control plane without a local worker, use:
 
 ```bash
