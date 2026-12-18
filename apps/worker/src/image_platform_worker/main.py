@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import time
 
 from image_platform_shared.config import get_settings
 from image_platform_shared.database import session_scope
@@ -20,6 +21,7 @@ from image_platform_shared.logging import configure_logging, get_logger
 from image_platform_shared.prompt_enhancers import create_prompt_enhancer
 from image_platform_shared.queue import ImageJobQueue
 from image_platform_shared.storage import create_storage_backend
+from sqlalchemy.exc import SQLAlchemyError
 
 logger = get_logger(__name__)
 
@@ -161,13 +163,24 @@ def main() -> None:
         queue_name=settings.redis_queue_name,
     )
 
+    pending_job_id = None
     try:
         while True:
-            job_id = queue.blocking_pop(settings.worker_poll_timeout_seconds)
-            if job_id is None:
+            if pending_job_id is None:
+                pending_job_id = queue.blocking_pop(settings.worker_poll_timeout_seconds)
+            if pending_job_id is None:
                 continue
-            with session_scope() as session:
-                claimed = claim_job(session, job_id, settings.worker_id)
+            job_id = pending_job_id
+            try:
+                with session_scope() as session:
+                    claimed = claim_job(session, job_id, settings.worker_id)
+            except SQLAlchemyError:
+                logger.exception("worker.job_claim_failed", job_id=job_id, worker_id=settings.worker_id)
+                time.sleep(max(1, settings.worker_poll_timeout_seconds))
+                continue
+            # Use a lease only after its transaction is confirmed. If an earlier
+            # commit succeeded despite an error, this retry safely skips the job.
+            pending_job_id = None
             if claimed is None:
                 logger.info("worker.job_skipped", job_id=job_id, reason="not_claimable")
                 continue
