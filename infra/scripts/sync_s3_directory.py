@@ -121,7 +121,11 @@ def main() -> int:
         raise SystemExit("local-root, bucket, access-key-id, and secret-access-key are required")
 
     local_root = Path(args.local_root).expanduser().resolve()
-    local_root.mkdir(parents=True, exist_ok=True)
+    if args.direction == "upload":
+        if not local_root.is_dir():
+            raise SystemExit(f"upload source must be an existing directory: {local_root}")
+    else:
+        local_root.mkdir(parents=True, exist_ok=True)
     prefix = normalize_prefix(args.prefix or "")
     client = build_client(
         endpoint_url=args.endpoint_url,
