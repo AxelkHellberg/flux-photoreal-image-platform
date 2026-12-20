@@ -56,8 +56,12 @@ export interface ImageJobListResponse {
   next_cursor: string | null;
 }
 
+export function joinApiUrl(baseUrl: string, path: string): string {
+  return `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
+
 export async function apiFetch<T>(baseUrl: string, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(joinApiUrl(baseUrl, path), {
     ...init,
     headers: {
       "Content-Type": "application/json",
