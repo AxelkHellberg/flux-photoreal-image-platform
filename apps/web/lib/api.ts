@@ -3,6 +3,7 @@ import {
   CreateImageRequest,
   ImageJob,
   ImageJobListResponse,
+  joinApiUrl,
   RetryImageRequest,
 } from "@image-platform/shared";
 
@@ -32,5 +33,5 @@ export async function retryImageJob(jobId: string, payload: RetryImageRequest): 
 }
 
 export function imageResultUrl(jobId: string): string {
-  return `${API_BASE_URL}/v1/images/${jobId}/result`;
+  return joinApiUrl(API_BASE_URL, `/v1/images/${jobId}/result`);
 }
