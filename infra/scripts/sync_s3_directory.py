@@ -54,7 +54,14 @@ def list_remote_sizes(client: BaseClient, bucket: str, prefix: str) -> dict[str,
         continuation_token = response.get("NextContinuationToken")
 
 
-def upload_directory(client: BaseClient, bucket: str, prefix: str, local_root: Path) -> tuple[int, int]:
+def upload_directory(
+    client: BaseClient,
+    bucket: str,
+    prefix: str,
+    local_root: Path,
+    *,
+    force: bool = False,
+) -> tuple[int, int]:
     remote_sizes = list_remote_sizes(client, bucket, prefix)
     uploaded = 0
     skipped = 0
@@ -62,7 +69,7 @@ def upload_directory(client: BaseClient, bucket: str, prefix: str, local_root: P
         relative_path = file_path.relative_to(local_root).as_posix()
         key = "/".join(segment for segment in [prefix, relative_path] if segment)
         local_size = file_path.stat().st_size
-        if remote_sizes.get(key) == local_size:
+        if not force and remote_sizes.get(key) == local_size:
             skipped += 1
             continue
         client.upload_file(str(file_path), bucket, key)
@@ -70,7 +77,14 @@ def upload_directory(client: BaseClient, bucket: str, prefix: str, local_root: P
     return uploaded, skipped
 
 
-def download_directory(client: BaseClient, bucket: str, prefix: str, local_root: Path) -> tuple[int, int]:
+def download_directory(
+    client: BaseClient,
+    bucket: str,
+    prefix: str,
+    local_root: Path,
+    *,
+    force: bool = False,
+) -> tuple[int, int]:
     remote_sizes = list_remote_sizes(client, bucket, prefix)
     downloaded = 0
     skipped = 0
@@ -82,7 +96,7 @@ def download_directory(client: BaseClient, bucket: str, prefix: str, local_root:
         if not relative_path:
             continue
         destination = local_root / relative_path
-        if destination.exists() and destination.stat().st_size == remote_size:
+        if not force and destination.exists() and destination.stat().st_size == remote_size:
             skipped += 1
             continue
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -112,6 +126,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="S3 secret access key.",
     )
     parser.add_argument("--use-ssl", default=os.environ.get("SYNC_S3_USE_SSL", "false"), help="Whether to use SSL.")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help=(
+            "Transfer every selected file even when byte sizes match. "
+            "May retransmit the entire cache; deletes no files."
+        ),
+    )
     return parser
 
 
@@ -132,10 +154,10 @@ def main() -> int:
     )
 
     if args.direction == "upload":
-        uploaded, skipped = upload_directory(client, args.bucket, prefix, local_root)
+        uploaded, skipped = upload_directory(client, args.bucket, prefix, local_root, force=args.force)
         print(f"uploaded={uploaded} skipped={skipped}")
     else:
-        downloaded, skipped = download_directory(client, args.bucket, prefix, local_root)
+        downloaded, skipped = download_directory(client, args.bucket, prefix, local_root, force=args.force)
         print(f"downloaded={downloaded} skipped={skipped}")
     return 0
 
