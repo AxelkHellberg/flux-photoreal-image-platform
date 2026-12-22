@@ -28,6 +28,24 @@
 - If you use R2/S3 for model cache, verify `CHECKPOINT_S3_*` points to the correct bucket and prefix.
 - Confirm CUDA, PyTorch, diffusers, transformers, and accelerate compatibility on the pod image.
 
+## Cache sync keeps an outdated file
+
+The S3 directory sync skips files whose source and destination byte sizes match. A changed or damaged file with the same size therefore needs an explicit repair transfer. Size matching does not verify file contents.
+
+Configure the script's `SYNC_S3_*` environment variables for the intended bucket and prefix, then select the authoritative source. To replace local files from object storage:
+
+```bash
+uv run --package image-platform-api python infra/scripts/sync_s3_directory.py download --local-root ./models/flux1-krea-dev --force
+```
+
+To replace object-storage files from the local cache:
+
+```bash
+uv run --package image-platform-api python infra/scripts/sync_s3_directory.py upload --local-root ./models/flux1-krea-dev --force
+```
+
+`--force` transfers every selected source file, including equal-size files. It can retransmit the entire model cache and incur storage request or transfer charges. Destination-only files are retained. Ordinary syncs and deployment scripts continue to use size-based skips unless the flag is supplied explicitly.
+
 ## Worker fails with CUDA OOM
 - Lower the requested resolution by switching aspect ratio or reducing dimensions in the shared config.
 - Keep `FLUX_ENABLE_MODEL_CPU_OFFLOAD=true`.
