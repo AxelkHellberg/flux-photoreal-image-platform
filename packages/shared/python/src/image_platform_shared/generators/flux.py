@@ -13,6 +13,7 @@ from image_platform_shared.generators.base import (
     ImageGeneratorAdapter,
     ProgressCallback,
 )
+from image_platform_shared.reference_images import validate_reference_image_strength
 
 
 class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
@@ -106,10 +107,17 @@ class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
         return pipeline
 
     def generate(self, request: GenerationRequest, on_progress: ProgressCallback | None = None) -> GenerationResult:
+        steps = int(request.generation_params["num_inference_steps"])
+        strength = None
+        if request.input_image_bytes:
+            strength = validate_reference_image_strength(
+                float(request.input_image_strength if request.input_image_strength is not None
+                      else self.settings.flux_input_image_strength),
+                steps,
+            )
         pipeline_kind = "img2img" if request.input_image_bytes else "text2img"
         pipeline = self._ensure_pipeline(pipeline_kind)
         torch = self._torch
-        steps = int(request.generation_params["num_inference_steps"])
 
         def handle_step_end(pipe, step_index, timestep, callback_kwargs):
             if on_progress:
@@ -140,11 +148,7 @@ class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
                 method=Image.Resampling.LANCZOS,
             )
             call_kwargs["image"] = source_image
-            call_kwargs["strength"] = float(
-                request.input_image_strength
-                if request.input_image_strength is not None
-                else self.settings.flux_input_image_strength
-            )
+            call_kwargs["strength"] = strength
 
         result = pipeline(**call_kwargs)
 

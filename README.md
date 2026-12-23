@@ -243,7 +243,10 @@ make remote-generate
 ```
 
 `FLUX_INPUT_IMAGE_STRENGTH` sets the server's default reference-image strength
-(default `0.6`, between `0` and `1` inclusive). An explicit request strength,
+(default `0.6`, at most `1`). The strength must leave at least one FLUX denoising
+step with the configured inference-step count. Zero and tiny positive values
+that round to zero steps are rejected; `0.01` is valid with the default 30 steps.
+An explicit request strength,
 including `INPUT_IMAGE_STRENGTH` passed to `make remote-generate`, overrides it.
 Invalid defaults are rejected when application settings load.
 

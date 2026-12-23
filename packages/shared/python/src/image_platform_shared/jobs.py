@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from image_platform_shared.config import Settings
 from image_platform_shared.enums import AspectRatioPreset, GenerationMode, JobStatus, SeedStrategy
 from image_platform_shared.models import ImageJob
+from image_platform_shared.reference_images import validate_reference_image_strength
 from image_platform_shared.schemas import CreateImageRequest, ImageJobResponse
 
 ASPECT_RATIO_DIMENSIONS: dict[AspectRatioPreset, tuple[int, int]] = {
@@ -203,6 +204,12 @@ def list_jobs(
 
 
 def retry_job(session: Session, source_job: ImageJob, seed_strategy: SeedStrategy, settings: Settings) -> ImageJob:
+    strength = source_job.generation_params.get("input_image_strength")
+    if source_job.generation_params.get("input_image_key"):
+        strength = validate_reference_image_strength(
+            float(strength if strength is not None else settings.flux_input_image_strength),
+            settings.flux_num_inference_steps,
+        )
     seed = source_job.seed if seed_strategy == SeedStrategy.SAME else generate_seed()
     request = CreateImageRequest(
         prompt=source_job.prompt_original,
@@ -217,7 +224,7 @@ def retry_job(session: Session, source_job: ImageJob, seed_strategy: SeedStrateg
         retried.generation_params,
         input_image_key=source_job.generation_params.get("input_image_key"),
         input_image_mime_type=source_job.generation_params.get("input_image_mime_type"),
-        input_image_strength=source_job.generation_params.get("input_image_strength"),
+        input_image_strength=strength,
     )
     session.flush()
     session.refresh(retried)
