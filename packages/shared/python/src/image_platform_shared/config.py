@@ -1,8 +1,10 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from image_platform_shared.reference_images import validate_reference_image_strength
 
 
 class Settings(BaseSettings):
@@ -45,7 +47,12 @@ class Settings(BaseSettings):
     flux_enable_model_cpu_offload: bool = True
     flux_num_inference_steps: int = 30
     flux_guidance_scale: float = 4.5
-    flux_input_image_strength: float = 0.6
+    flux_input_image_strength: float = Field(default=0.6, ge=0.0, le=1.0)
+
+    @field_validator("flux_input_image_strength")
+    @classmethod
+    def usable_reference_strength(cls, value: float, info: ValidationInfo) -> float:
+        return validate_reference_image_strength(value, info.data.get("flux_num_inference_steps", 30))
 
     worker_id: str = "worker-local"
     worker_poll_timeout_seconds: int = 5

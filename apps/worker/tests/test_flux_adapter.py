@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import sys
 from types import SimpleNamespace
+from unittest.mock import Mock
 
+import pytest
 from image_platform_shared.config import Settings
 from image_platform_shared.enums import GenerationMode
 from image_platform_shared.generators.base import GenerationRequest
@@ -171,7 +173,8 @@ def test_flux_adapter_loads_lazily_and_reuses_pipeline(monkeypatch, tmp_path):
     assert progress_markers[-1] == (100, "completed")
 
 
-def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, tmp_path):
+@pytest.mark.parametrize("reference_strength", [0.01, 0.55, 1.0])
+def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, tmp_path, reference_strength):
     events: dict[str, list] = {"from_pretrained": []}
 
     class FakeGenerator:
@@ -218,7 +221,7 @@ def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, 
     class FakeImg2ImgPipeline(FakeTextPipeline):
         def __call__(self, *, image, strength, prompt, negative_prompt, **kwargs):
             assert image.size == (1024, 1024)
-            assert strength == 0.55
+            assert strength == reference_strength
             assert prompt == "Prompt"
             assert negative_prompt == "bad"
             return SimpleNamespace(images=[Image.new("RGB", (1024, 1024), (10, 20, 30))])
@@ -260,11 +263,32 @@ def test_flux_adapter_switches_to_img2img_pipeline_for_input_image(monkeypatch, 
         },
         input_image_bytes=buf.getvalue(),
         input_image_mime_type="image/png",
-        input_image_strength=0.55,
+        input_image_strength=reference_strength,
     )
 
     result = adapter.generate(request)
     assert result.image_bytes.startswith(b"\x89PNG")
     assert events["from_pretrained"] == ["FakeImg2ImgPipeline"]
     assert result.metadata["input_image_enabled"] is True
-    assert result.metadata["input_image_strength"] == 0.55
+    assert result.metadata["input_image_strength"] == reference_strength
+
+
+@pytest.mark.parametrize("strength", [0.0, 1e-20])
+@pytest.mark.parametrize("override", [False, True])
+def test_zero_step_reference_rejected_before_loading_pipeline(monkeypatch, strength, override):
+    settings = Settings()
+    settings.flux_input_image_strength = strength if not override else 0.6
+    adapter = FluxImageGeneratorAdapter(settings)
+    load = Mock(side_effect=AssertionError("pipeline loading started"))
+    monkeypatch.setattr(adapter, "_ensure_pipeline", load)
+    request = GenerationRequest(
+        job_id="invalid-reference", prompt="Reference", negative_prompt="", width=64, height=64,
+        seed=1, mode=GenerationMode.PHOTOREAL, generation_params={"num_inference_steps": 30},
+        input_image_bytes=b"not decoded before validation",
+        input_image_strength=strength if override else None,
+    )
+
+    with pytest.raises(ValueError, match="denoising step"):
+        adapter.generate(request)
+
+    load.assert_not_called()

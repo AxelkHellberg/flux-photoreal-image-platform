@@ -10,6 +10,7 @@ from image_platform_shared.enums import JobStatus
 from image_platform_shared.jobs import create_job, get_job, list_jobs, retry_job, serialize_job, with_input_image
 from image_platform_shared.logging import configure_logging, get_logger
 from image_platform_shared.queue import ImageJobQueue
+from image_platform_shared.reference_images import validate_reference_image_strength
 from image_platform_shared.schemas import (
     CreateImageRequest,
     HealthResponse,
@@ -65,6 +66,10 @@ def _decode_input_image(payload: CreateImageRequest, settings: Settings) -> tupl
     strength = payload.input_image_strength
     if strength is None:
         strength = settings.flux_input_image_strength
+    try:
+        strength = validate_reference_image_strength(float(strength), settings.flux_num_inference_steps)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return normalized.getvalue(), "image/png", float(strength)
 
 
@@ -193,7 +198,10 @@ def retry_image(
     job = get_job(session, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    retried_job = retry_job(session, job, payload.seed_strategy, settings)
+    try:
+        retried_job = retry_job(session, job, payload.seed_strategy, settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     queue.enqueue(retried_job.id)
     logger.info(
         "job.retried",
