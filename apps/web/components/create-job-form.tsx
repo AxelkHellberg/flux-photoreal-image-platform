@@ -2,7 +2,7 @@
 
 import { CreateImageRequest, AspectRatioPreset } from "@image-platform/shared";
 import { useRouter } from "next/navigation";
-import { startTransition, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 
 import { createImageJob } from "@/lib/api";
 
@@ -22,9 +22,21 @@ export function CreateJobForm() {
   const [inputStrength, setInputStrength] = useState("0.6");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lifetimeRef = useRef({ active: false });
+
+  useEffect(() => {
+    const lifetime = { active: true };
+    lifetimeRef.current = lifetime;
+    setIsSubmitting(false);
+    return () => {
+      lifetime.active = false;
+    };
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const lifetime = lifetimeRef.current;
+    if (!lifetime.active) return;
     setError(null);
     setIsSubmitting(true);
 
@@ -32,6 +44,7 @@ export function CreateJobForm() {
       let inputPayload: Partial<CreateImageRequest> = {};
       if (inputFile) {
         const dataUrl = await readFileAsDataUrl(inputFile);
+        if (!lifetime.active) return;
         const [, base64 = ""] = dataUrl.split(",", 2);
         inputPayload = {
           input_image_base64: base64,
@@ -45,11 +58,14 @@ export function CreateJobForm() {
         ...inputPayload,
       };
       const job = await createImageJob(payload);
+      if (!lifetime.active) return;
       startTransition(() => router.push(`/images/${job.id}`));
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to create the job.");
+      if (lifetime.active) {
+        setError(submitError instanceof Error ? submitError.message : "Unable to create the job.");
+      }
     } finally {
-      setIsSubmitting(false);
+      if (lifetime.active) setIsSubmitting(false);
     }
   }
 

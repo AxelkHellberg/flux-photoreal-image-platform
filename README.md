@@ -134,6 +134,19 @@ cp .env.example .env
 make install
 ```
 
+Frontend checks can run without the API, storage or a worker:
+
+```bash
+pnpm test:web
+pnpm typecheck:web
+pnpm lint:web
+```
+
+The component tests render the creation form with React DOM/jsdom and mock routing,
+API calls and local file reads. Leaving the form stops a pending reference-image
+read from submitting a job and prevents an obsolete creation response from changing
+the current view. A job already accepted by the API is not cancelled or replayed.
+
 4. Start the local full stack with stub generation:
 
 ```bash
