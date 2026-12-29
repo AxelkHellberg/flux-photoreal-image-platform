@@ -106,6 +106,12 @@ class FluxImageGeneratorAdapter(ImageGeneratorAdapter):
         return pipeline
 
     def generate(self, request: GenerationRequest, on_progress: ProgressCallback | None = None) -> GenerationResult:
+        model_id = request.generation_params.get("model_id")
+        if not isinstance(model_id, str) or not model_id or model_id != self.settings.flux_model_id:
+            raise ValueError(
+                f"Queued model_id must match the configured worker model {self.settings.flux_model_id!r}; "
+                f"received {model_id!r}."
+            )
         pipeline_kind = "img2img" if request.input_image_bytes else "text2img"
         pipeline = self._ensure_pipeline(pipeline_kind)
         torch = self._torch
